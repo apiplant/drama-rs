@@ -177,10 +177,8 @@ jobs:
     name: x86_64-unknown-linux-gnu (cuda, arch)
     needs: ui
     runs-on: ubuntu-latest
-    # Rolling Arch can break a CUDA build before anything in this repository
-    # changes; the Arch package then falls back to the generic archive instead
-    # of blocking the release.
-    continue-on-error: true
+    # The pacman package must use this archive: Arch's CUDA sonames differ from
+    # the CUDA 12 sonames in the generic Linux archive.
     container: archlinux:base-devel
     steps:
       - name: Install build tools
@@ -221,7 +219,7 @@ jobs:
   packages:
     name: distro packages
     needs: [binary, binary-arch]
-    if: ${{ !cancelled() && needs.binary.result == 'success' }}
+    if: ${{ !cancelled() && needs.binary.result == 'success' && needs.binary-arch.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -258,13 +256,7 @@ jobs:
         run: |
           version="${TAG#v}"
           mkdir -p pkg
-          # Built against Arch's own CUDA when that job succeeded; otherwise the
-          # generic archive (which needs the CUDA 12 runtime).
           prefix=drama-rs-arch
-          if [ ! -f "dist/$prefix-${TAG}-x86_64-unknown-linux-gnu.tar.gz" ]; then
-            echo "::warning::no Arch-built archive; the Arch package falls back to the CUDA 12 build"
-            prefix=drama-rs
-          fi
           archive="dist/$prefix-${TAG}-x86_64-unknown-linux-gnu.tar.gz"
           dir=build-drama-rs
           mkdir -p "$dir"
